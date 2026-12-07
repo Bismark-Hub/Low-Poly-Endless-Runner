@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Accra Endless Runner – 2 Players</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#wrap{display:flex;flex-direction:column;height:100%}
+iframe{touch-action:none;flex:1;min-height:0;width:100%;border:0;display:block;background:#cfe8f3}
+#divider{height:4px;background:#fff;box-shadow:0 0 8px #000;flex:none}
+/* overlays */
+.ov{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;z-index:10;font-style:italic;text-shadow:0 2px 6px #000}
+.ov.show{display:flex}
+#lobby{background:#000b}
+#result{background:#000c}
+h1{font-size:44px;font-weight:900;color:#ffe14d;text-shadow:3px 4px 0 #b33,0 8px 18px #000a;letter-spacing:1px;line-height:1}
+h1 span{display:block;font-size:26px;color:#fff;margin-top:6px;text-shadow:2px 3px 0 #1e6fc9}
+.keys{display:flex;gap:18px;margin:22px 0;flex-wrap:wrap;justify-content:center}
+.card{background:#0008;border:2px solid #fff4;border-radius:14px;padding:12px 22px;font-style:normal;min-width:220px}
+.card b{display:block;font-size:18px;margin-bottom:6px}
+.card.p1 b{color:#52e07a}.card.p2 b{color:#ff6b5e}
+.card small{font-size:13px;opacity:.9;line-height:1.5;display:block}
+kbd{background:#fff;color:#222;border-radius:4px;padding:1px 7px;font-weight:bold;font-style:normal;font-size:13px}
+button{padding:13px 30px;border:0;border-radius:12px;background:#ffcf1f;color:#3a2200;font-size:26px;font-weight:900;font-style:italic;letter-spacing:2px;cursor:pointer;box-shadow:0 6px 0 #c28b00,0 10px 16px #0006;margin:8px}
+button:hover{background:#ffdb4d}
+button:disabled{background:#999;box-shadow:0 6px 0 #666;cursor:wait}
+button.sec{background:#2fd15a;color:#fff;font-size:18px;box-shadow:0 5px 0 #1a9a3c,0 8px 14px #0006}
+button.sec:hover{background:#45e070}
+#count{font-size:150px;font-weight:900;color:#ffe14d;text-shadow:4px 6px 0 #b33,0 10px 24px #000;pointer-events:none}
+#pauseBtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;font-size:13px;padding:5px 16px;border-radius:14px;margin:0;background:#000b;color:#fff;box-shadow:none;letter-spacing:1px}
+#pauseBtn:hover{background:#000}
+#note{position:absolute;left:0;width:100%;top:50%;transform:translateY(14px);text-align:center;color:#fff;font-weight:bold;font-size:15px;text-shadow:1px 2px 4px #000;pointer-events:none;opacity:0;transition:opacity .3s;z-index:8}
+.score{font-size:24px;font-weight:bold;margin:4px}
+@media (max-width:600px){h1{font-size:32px}h1 span{font-size:20px}#count{font-size:110px}.card{min-width:0;width:100%}}
+</style></head><body>
+<div id="wrap">
+  <iframe id="f1" title="Player 1"></iframe>
+  <div id="divider"></div>
+  <iframe id="f2" title="Player 2"></iframe>
+</div>
+<button id="pauseBtn" type="button" style="display:none">PAUSE</button>
+<div id="note"></div>
+
+<div id="lobby" class="ov show">
+  <h1>ACCRA<span>2 PLAYER SPLIT SCREEN</span></h1>
+  <div class="keys">
+    <div class="card p1"><b>PLAYER 1 · top</b><small><kbd>A</kbd> <kbd>D</kbd> move lane<br><kbd>W</kbd> jump · <kbd>S</kbd> slide<br>phone: swipe the top half</small></div>
+    <div class="card p2"><b>PLAYER 2 · bottom</b><small><kbd>←</kbd> <kbd>→</kbd> move lane<br><kbd>↑</kbd> jump · <kbd>↓</kbd> slide<br>phone: swipe the bottom half</small></div>
+  </div>
+  <small style="font-style:normal;font-size:14px;max-width:520px;line-height:1.5">Same track for both runners. Each runner plays until they crash, and a crash never stops the other half. When both have crashed, the higher score wins. <kbd>P</kbd> pauses.</small>
+  <div><button id="startBtn" disabled>LOADING…</button><button id="backBtn" class="sec">MENU</button></div>
+</div>
+<div id="countOv" class="ov"><div id="count">3</div></div>
+<div id="result" class="ov">
+  <h1 id="winner">PLAYER 1 WINS</h1>
+  <div style="margin-top:18px"><div class="score" id="s1"></div><div class="score" id="s2"></div></div>
+  <div style="margin-top:14px"><button id="againBtn">REMATCH</button><button id="menuBtn" class="sec">MENU</button></div>
+</div>
+<div id="pausedOv" class="ov" style="background:#0005;font-size:34px;font-weight:900;pointer-events:none">PAUSED</div>
+
+<script>
+const $=id=>document.getElementById(id), F={1:$('f1'),2:$('f2')};
+let phase='lobby', ready={1:false,2:false}, over={}, paused=false, noteT=0, timers=[];
+const send=(id,a,extra)=>{try{F[id].contentWindow.postMessage(Object.assign({a},extra||{}),'*')}catch(e){}};
+const both=(a,extra)=>{send(1,a,extra);send(2,a,extra)};
+const note=t=>{const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,3500)};
+const show=(id,on)=>$(id).classList.toggle('show',on);
+
+function load(){                       // (re)load both halves with a new shared seed = same obstacles for both
+  timers.forEach(clearTimeout);timers=[];
+  phase='lobby';ready={1:false,2:false};over={};paused=false;
+  const seed=1+Math.floor(Math.random()*1e9);
+  F[1].src='index.html?mp=1&seed='+seed;
+  F[2].src='index.html?mp=2&seed='+seed;
+  show('result',false);show('countOv',false);show('pausedOv',false);show('lobby',true);
+  $('pauseBtn').style.display='none';
+  const b=$('startBtn');b.disabled=true;b.textContent='LOADING…';
+}
+function checkReady(){if(ready[1]&&ready[2]){const b=$('startBtn');b.disabled=false;b.textContent='START'}}
+
+function start(){
+  if(phase!=='lobby'||!(ready[1]&&ready[2]))return;
+  phase='count';show('lobby',false);show('countOv',true);window.focus();
+  let n=3;const c=$('count');c.textContent=n;
+  const tick=()=>{
+    n--;
+    if(n>0){c.textContent=n;timers.push(setTimeout(tick,800))}
+    else{c.textContent='GO!';both('start');phase='play';$('pauseBtn').style.display='block';
+      timers.push(setTimeout(()=>show('countOv',false),600))}
+  };
+  timers.push(setTimeout(tick,800));
+}
+function togglePause(){
+  if(phase!=='play')return;
+  paused=!paused;both('pause',{v:paused});show('pausedOv',paused);$('pauseBtn').textContent=paused?'PLAY':'PAUSE';
+}
+function endMatch(winner,s1,s2){
+  if(phase==='end')return;
+  phase='end';both('stop');$('pauseBtn').style.display='none';
+  timers.push(setTimeout(()=>{
+    $('winner').textContent=winner?('PLAYER '+winner+' WINS'):'IT\'S A DRAW';
+    $('winner').style.color=winner===2?'#ff6b5e':winner===1?'#52e07a':'#ffe14d';
+    $('s1').textContent='Player 1: '+s1;$('s2').textContent='Player 2: '+s2;
+    show('result',true);
+  },900));
+}
+
+// ---- messages from the two game frames ----
+addEventListener('message',e=>{
+  const d=e.data;if(!d||!d.k)return;
+  if(e.source!==F[1].contentWindow&&e.source!==F[2].contentWindow)return;
+  if(d.k==='key')route(d.key,d.repeat);
+  else if(d.k==='ready'){ready[d.id]=true;checkReady()}
+  else if(d.k==='over'&&phase==='play'){
+    over[d.id]=d.score;const o=d.id===1?2:1;
+    if(over[o]!==undefined){                           // both crashed: highest score wins
+      const s1=over[1],s2=over[2];endMatch(s1===s2?0:s1>s2?1:2,s1,s2);
+    }else note('Player '+d.id+' crashed with '+d.score+' · Player '+o+' keeps running!')   // the other half is untouched and plays on until it crashes too
+  }
+});
+
+// ---- keyboard: WASD -> player 1, arrow keys -> player 2 (frames forward their key presses here too) ----
+const P1={w:'jump',a:'left',s:'slide',d:'right'}, P2={ArrowUp:'jump',ArrowLeft:'left',ArrowDown:'slide',ArrowRight:'right'};
+function route(key,rep){
+  if((key==='Enter'||key===' ')&&phase==='lobby'){start();return}
+  if(rep)return;
+  if(key==='p'||key==='P'||key==='Escape'){togglePause();return}
+  if(phase!=='play'||paused)return;
+  const k=key.length===1?key.toLowerCase():key;
+  if(P1[k])send(1,P1[k]);
+  if(P2[k])send(2,P2[k]);
+}
+addEventListener('keydown',e=>{
+  if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault();
+  route(e.key,e.repeat);
+});
+
+$('startBtn').onclick=start;$('againBtn').onclick=load;
+$('backBtn').onclick=$('menuBtn').onclick=()=>{location.href='index.html'};
+$('pauseBtn').onclick=e=>{togglePause();e.target.blur()};
+load();
+</script></body></html>

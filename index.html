@@ -173,11 +173,11 @@ function toggleFps(){
 }
 
 // ===== 0. TUNING =====
-const STEP=1/120;            // fixed physics step: at 32 m/s the world moves only 0.27 m per step, so nothing can tunnel through an obstacle
+const STEP=1/240;            // fixed physics step: at 32 m/s the world moves only 0.27 m per step, so nothing can tunnel through an obstacle
 const PW=.28, PD=.22;        // player half width (x) and half depth (z)
 const TOL=.12;               // vertical forgiveness: skimming an obstacle top by < 12 cm counts as clear
 const G=20, JV=10;           // gravity, jump velocity (apex 2.5 m, enough to clear a trotro)
-const V0=20/3.6;             // starting speed: 20 km/h (the HUD shows km/h = m/s x 3.6)
+const V0=25/3.6, TOPV=190/3.6;   // starts at 25 km/h, tops out at 190 km/h (the HUD shows km/h = m/s x 3.6)
 const HOR=0xcfe8f3, TOP=0x3f9be0;
 let showBoxes=false, mode='shaded', flat=true;
 
@@ -402,27 +402,24 @@ const frond=(phi,L,up,droop,wid,y0,c)=>{
   const n=I.length;for(let i=0;i<n;i+=3)I.push(I[i]+7,I[i+2]+7,I[i+1]+7);        // back side: same blade, reversed winding
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P.concat(P),3));g.setIndex(I);g.computeVertexNormals();
   return col(g,c)};
-const palmHi=()=>{const p=[],H=5;
-  for(let i=0;i<7;i++){const rb=.6-.16*i/7+(i%2)*.035,rt=.6-.16*(i+1)/7+(i%2)*.035;      // alternating ring radius + half-turn offset = diamond scars
-    p.push(col(new THREE.CylinderGeometry(rt,rb,H/7,7,1,true).rotateY((i%2)*Math.PI/7).translate(0,H/7*(i+.5),0),i%2?0x7a5a38:0x927048))}
-  p.push(ico(.62,1,0,H+.05,0,0x6c4f30,.85));                                         // swollen crown base
-  const fr=(n,L,up,dr,wid,y,off,cols)=>{for(let i=0;i<n;i++)p.push(frond(off+i*2*Math.PI/n+Math.sin(i*7.1)*.12,L*(1+.08*Math.sin(i*3.3)),up,dr,wid,y,cols[i%cols.length]))};
-  fr(6,2.4,1.5,.4,.8,H+.25,.3,[0x4b9d3b]);                                           // young upright centre fronds
-  fr(10,3.4,1,1,1,H+.1,0,[0x3f8f35,0x4aa03a]);                                       // main arching ring
-  fr(8,2.8,.3,1.5,1,H-.1,.2,[0x5aa23a,0x9c8a3a,0x468f36]);                           // old drooping fronds (some dry, like the photo)
+const palmHi=()=>{const p=[],H=4.3;
+  for(let i=0;i<6;i++){const rb=.34-.1*i/6,rt=.34-.1*(i+1)/6;                                              // tapered trunk in 6 sections, alternating shade like ring scars
+    p.push(col(new THREE.CylinderGeometry(rt,rb,H/6,7,1,false).translate(0,H/6*(i+.5),0),i%2?0x8a6a44:0x9b7a50))}
+  p.push(ico(.38,1,0,H+.05,0,0x6c4f30,.8),ico(.14,0,.22,H-.1,.14,0x5a3d22),ico(.14,0,-.2,H-.1,.18,0x5a3d22),ico(.14,0,0,H-.12,-.26,0x5a3d22));   // crown base + coconuts
+  const fr=(n,L,up,dr,wid,y,off,cols)=>{for(let i=0;i<n;i++)p.push(frond(off+i*2*Math.PI/n+Math.sin(i*7.1)*.1,L*(1+.06*Math.sin(i*3.3)),up,dr,wid,y,cols[i%cols.length]))};
+  fr(5,1.7,1.7,.3,1.5,H+.2,.3,[0x56ab3f]);                                                                // upright centre fronds
+  fr(9,2.5,1.1,.9,1.5,H+.1,0,[0x3f9a36,0x4aae3d]);                                                         // main arching ring (shorter and wider = fuller crown)
+  fr(7,2.1,.4,1.3,1.4,H-.05,.25,[0x3b8a32,0x4a9c3a]);                                                      // lower drooping fronds
   return M(...p)};
 def('palm',450,palmHi(),
-  M(cyl(.45,.58,5,5,0,2.5,0,0x835f3c),...[0,1,2,3,4,5].map(i=>frond(i*Math.PI/3,3.2,1,1,1.1,5.1,0x3f8f35))));   // LOD: ~80 triangles
-// Solar street light (reference photo): slim pale pole, tilted solar panel on top, a long arm with an LED head reaching over the road (+x = towards
-// the road) and a shorter arm with a small head on the other side, thin brace. 6.2 m tall.
-const POLE=0xd9dcdf, ARM=0xcfd3d7, HEAD=0x8d949b, LED=0xfff2b0;
+  M(cyl(.25,.34,4.3,5,0,2.15,0,0x8f6f48),...[0,1,2,3,4,5].map(i=>frond(i*Math.PI/3,2.5,1,1,1.5,4.3,0x3f9a36))));   // LOD: ~80 triangles
+// Street light: classic road lamp. One straight dark-grey pole on a base plate, ONE arm reaching over the road (+x = towards the road) with a flat
+// lamp head and a warm light panel under it. 5.8 m tall.
+const POLE=0x4a4f55, ARM=0x4a4f55, HEAD=0x30343a, LED=0xfff2b0;
 def('lamp',260,M(
-  cyl(.055,.075,6.2,8,0,3.1,0,POLE),cyl(.15,.15,.12,8,0,.06,0,0x9aa0a6),                              // pole + base ring
-  rbox(1.3,.07,.82,-.2,6.22,0,0xd0d4d8,-.2),rbox(1.3,.03,.8,-.2,6.27,0,0x2b3750,-.2),               // solar panel: grey frame/underside + dark blue cells (tilted)
-  rbox(2.45,.07,.07,1.2,5.62,0,ARM,.16),rbox(.72,.1,.24,2.55,5.9,0,HEAD,.12),rbox(.6,.03,.18,2.55,5.82,0,LED,.12),   // long arm + LED head
-  rbox(1.6,.035,.035,.7,5.27,0,ARM,.49),                                                         // brace
-  rbox(1.4,.06,.06,-.7,5.05,0,ARM,-.03),rbox(.46,.08,.18,-1.45,5.0,0,HEAD,-.03),rbox(.38,.03,.14,-1.45,4.94,0,LED,-.03)),   // short arm + small head
-  M(cyl(.07,.09,6.2,5,0,3.1,0,POLE),rbox(1.3,.1,.82,-.2,6.24,0,0x3a465c,-.2),rbox(2.5,.08,.08,1.25,5.65,0,ARM,.16),rbox(.72,.12,.24,2.55,5.88,0,HEAD,.12)));   // LOD
+  box(.34,.12,.34,0,.06,0,0x30343a),cyl(.075,.105,5.8,8,0,2.95,0,POLE),cyl(.13,.13,.35,8,0,.3,0,0x30343a),                 // base plate, pole, collar
+  rbox(.2,.2,.2,0,5.85,0,0x30343a),rbox(1.9,.12,.12,.95,5.78,0,ARM,.07),rbox(.9,.12,.4,2.0,5.88,0,HEAD,.0),rbox(.75,.03,.3,2.0,5.8,0,LED,0)),   // cap, arm, lamp head, light
+  M(cyl(.08,.1,5.8,5,0,2.9,0,POLE),rbox(1.9,.12,.12,.95,5.78,0,ARM,.07),rbox(.9,.12,.4,2.0,5.88,0,HEAD,0)));    // LOD
 def('bush',60,M(ico(.55,0,0,.35,0,0x3f9d4a,.7),ico(.4,0,.5,.25,.2,0x4cb85a,.7)));
 A.trotro2={hi:A.trotro.hi,lo:undefined,budget:400};     // fallback shapes for the variants (their own models come from the .glb files)
 A.kiosk2={hi:A.kiosk.hi,lo:undefined,budget:160};
@@ -499,38 +496,34 @@ const limbG=(len,rT,rB,c,y0=0,seg=8)=>latheG([[0,y0-len-rB*.9],[rB*.75,y0-len-rB
 const PAL=MP===2?{shirt:0xd6342a,collar:0xf0b8b0,pants:0x2b2f3a,shoe:0xf2f2f2,skin:0xa8744c,hair:0xe8c040,belt:0x111111,goatee:0}
                :{shirt:0xcc7a3e,collar:0xa95b2c,pants:0x6b5c48,shoe:0xe5aa2c,skin:0x74462d,hair:0x15110e,belt:0x574a39,goatee:0};   // P1 = the original fit: rust-orange hoodie, dark tee, baggy olive-brown cargos, yellow sneakers
 const P1=MP!==2;
-const torsoG=()=>{const p=[latheG([[0,-.03],[.16,-.03],[.165,0],[.195,.18],[.23,.38],[.215,.52],[.13,.6],[0,.63]],12,1,.68,PAL.shirt),   // shirt (elliptical cross-section)
-    cyl(.082,.1,.045,8,0,.605,0,PAL.collar),cyl(.058,.062,.1,8,0,.64,0,PAL.skin)];                                                   // collar, neck
-  if(P1){for(const[y,r]of[[.06,.175],[.17,.19],[.28,.21],[.39,.223],[.49,.22]])p.push(box(.13,.125,.012,0,y,-(r*.68)-.003,0x35302f));    // dark tee between the open hoodie fronts
-    for(const sx of[-1,1]){for(const[y,r]of[[.06,.175],[.17,.19],[.28,.21],[.39,.223],[.49,.22]])p.push(box(.04,.125,.02,sx*.088,y,-(r*.68)+.001,0xa95b2c));   // hoodie front edges
-      p.push(box(.012,.14,.012,sx*.11,.4,-.158,0x4a3426),sphG(1,sx*.11,.32,-.158,0x4a3426,.014,.014,.014,6,4));}                              // drawstrings
-    p.push(sphG(1,0,.64,.07,PAL.collar,.14,.08,.11,10,6));}                                                                                    // hood bunched at the neck
-  else for(const[y,r]of[[.09,.18],[.2,.1985],[.31,.2178],[.42,.2257]])p.push(sphG(1,0,y,-(r*.68)-.004,0xe6e9f5,.011,.011,.011,5,3));      // buttons
+// ---- BLOCKY (Roblox-style) runner: every body part is a box, joints are the same as before (hips, knees, ankles, shoulders, elbows) ----
+const DK=PAL.collar;                                                                                   // darker trim colour (hoodie rib / collar)
+const torsoG=()=>{const p=[box(.5,.62,.28,0,.3,0,PAL.shirt),box(.52,.07,.3,0,-.0,0,DK)];                // body + hem
+  if(P1){p.push(box(.2,.54,.012,0,.3,-.143,0x35302f));                                                  // dark tee between the open hoodie fronts
+    for(const sx of[-1,1])p.push(box(.05,.56,.02,sx*.125,.3,-.145,DK),box(.014,.16,.014,sx*.1,.42,-.152,0x4a3426),box(.03,.03,.02,sx*.1,.33,-.152,0x4a3426));   // front edges + drawstrings
+    p.push(box(.36,.1,.2,0,.64,.07,DK));}                                                               // hood bunched at the neck
+  else{p.push(box(.2,.05,.3,0,.63,0,DK));for(const y of[.1,.22,.34,.46])p.push(box(.03,.03,.012,0,y,-.143,0xe6e9f5))}   // collar + buttons
   return M(...p)};
-const pelvisG=()=>M(sphG(1,0,0,0,PAL.pants,.185,.13,.135,12,8),col(new THREE.CylinderGeometry(.17,.17,.045,12).scale(1,1,.76).translate(0,.062,0),PAL.belt),box(.05,.034,.012,0,.062,-.13,0xc8ccd2));
-const fz=(y,x=0)=>-.125*Math.sqrt(Math.max(.05,1-((y-.22)/.1375)**2-(x/.12)**2));        // z of the face surface at height y (so features sit ON the head)
-const headG=()=>{const S=PAL.skin,p=[sphG(1,0,.22,0,S,.12,.1375,.125,14,10),
-    col(new THREE.SphereGeometry(.13,12,6,0,Math.PI*2,0,Math.PI*.56).scale(.97,1.06,1).rotateX(.5).translate(0,.24,.005),PAL.hair),   // short hair: hairline above the brows
-    sphG(1,-.122,.2,0,S,.03,.036,.028,6,4),sphG(1,.122,.2,0,S,.03,.036,.028,6,4),sphG(1,0,.172,fz(.172)-.012,S,.03,.036,.034,6,4)];  // ears, nose
-  for(const x of[-.045,.045])p.push(sphG(1,x,.215,fz(.215,x)+.002,0xffffff,.022,.016,.012,6,4),sphG(1,x,.215,fz(.215,x)-.007,0x2a1710,.012,.013,.008,6,4),
-    rbox(.05,.011,.012,x,.258,fz(.258,x)-.001,PAL.hair,x>0?-.14:.14));                                                       // eyes, brows
-  p.push(box(.07,.012,.012,0,.133,fz(.133)-.002,0x6a2a22));                                                                   // smile
-  if(PAL.goatee)p.push(sphG(1,0,.103,fz(.103)+.002,PAL.goatee,.035,.03,.026,8,5),box(.07,.012,.012,0,.157,fz(.157)-.002,PAL.goatee));   // goatee + moustache
+const pelvisG=()=>M(box(.46,.2,.27,0,0,0,PAL.pants),box(.47,.05,.28,0,.1,0,PAL.belt),box(.06,.04,.012,0,.1,-.14,0xc8ccd2));
+const headG=()=>{const S=PAL.skin,H=PAL.hair,p=[box(.11,.1,.11,0,.03,0,S),box(.3,.3,.28,0,.22,0,S),                // neck + square head
+    box(.32,.1,.3,0,.385,.005,H),box(.32,.16,.05,0,.31,.14,H),box(.04,.12,.22,-.155,.31,.03,H),box(.04,.12,.22,.155,.31,.03,H),   // flat-top hair
+    box(.03,.07,.05,-.165,.2,0,S),box(.03,.07,.05,.165,.2,0,S),box(.05,.07,.05,0,.18,-.155,S)];            // ears, nose
+  for(const x of[-.075,.075])p.push(box(.07,.05,.012,x,.215,-.142,0xffffff),box(.035,.045,.014,x,.215,-.146,0x2a1710),box(.09,.022,.014,x,.265,-.144,H));   // eyes, brows
+  p.push(box(.1,.018,.012,0,.12,-.143,0x6a2a22));                                                          // smile
+  if(PAL.goatee)p.push(box(.06,.05,.012,0,.075,-.142,PAL.goatee),box(.1,.015,.012,0,.138,-.143,PAL.goatee));
   return M(...p)};
 const jt=(parent,x,y)=>{const g=new THREE.Group();g.position.set(x,y,0);parent.add(g);return g};
 const pelvis=jt(rig,0,.93); pelvis.add(part(pelvisG()));
 const spine=jt(pelvis,0,.05); spine.add(part(torsoG()));
 const head=jt(spine,0,.585); head.add(part(headG()));
-const mkLeg=x=>{const hip=jt(pelvis,x,0);hip.add(part(limbG(.41,P1?.125:.104,P1?.1:.074,PAL.pants)));const knee=jt(hip,0,-.41);knee.add(part(limbG(.42,P1?.1:.074,P1?.085:.056,PAL.pants)));
-  const ankle=jt(knee,0,-.42);ankle.add(part(M(sphG(1,0,-.05,-.04,PAL.shoe,.066,.055,.145,10,6),...(P1?[cyl(.088,.092,.05,10,0,.02,0,0x574a39),   // bunched cuff
-    sphG(1,0,-.062,-.155,0xf3f0e8,.058,.045,.07,8,5),box(.13,.022,.3,0,-.1,-.06,0xf3f0e8)]:[]))));return{hip,knee,ankle}};   // white toe cap + sole
-const hand=(x)=>{const t=-Math.sign(x),p=[sphG(1,0,-.3,0,PAL.skin,.05,.05,.04,8,6)];                                                       // palm
-  for(let i=0;i<4;i++){const fx=-.03+i*.02,L=i===1||i===2?1:.85;                                                                              // 4 fingers, 2 curled segments each
-    p.push(sphG(1,fx,-.345,-.006,PAL.skin,.0105,.03*L,.0115,6,4),sphG(1,fx,-.385*(1-.02*L)+.005,-.026,PAL.skin,.0098,.022*L,.0105,6,4));}
-  p.push(sphG(1,t*.05,-.31,-.022,PAL.skin,.014,.03,.014,6,4),sphG(1,t*.045,-.335,-.04,PAL.skin,.0115,.02,.0115,6,4));return p};              // thumb
-const mkArm=x=>{const sh=jt(spine,x,.5);sh.add(part(P1?M(limbG(.29,.092,.074,PAL.shirt),sphG(1,0,0,0,PAL.shirt,.098,.09,.09,8,6)):M(limbG(.17,.092,.084,PAL.shirt),limbG(.15,.068,.062,PAL.skin,-.14))));   // hoodie sleeve / short sleeve + bare arm
-  const el=jt(sh,0,-.29);el.add(part(M(P1?limbG(.2,.074,.064,PAL.shirt):limbG(.27,.063,.05,PAL.skin),...(P1?[cyl(.062,.066,.06,10,0,-.215,0,0xa95b2c),cyl(.034,.04,.05,8,0,-.26,0,PAL.skin)]:[]),...hand(x))));return{sh,el}};  // forearm (sleeve+rib cuff) + wrist + hand with fingers
-const LL=mkLeg(-.108),LR=mkLeg(.108),AL=mkArm(-.275),AR=mkArm(.275);
+const mkLeg=x=>{const hip=jt(pelvis,x,0);hip.add(part(box(.22,.43,.24,0,-.2,0,PAL.pants)));const knee=jt(hip,0,-.41);knee.add(part(box(.21,.44,.23,0,-.21,0,PAL.pants)));
+  const ankle=jt(knee,0,-.42);const cuff=P1?[box(.23,.07,.25,0,.04,0,0x574a39)]:[];
+  ankle.add(part(M(box(.2,.1,.36,0,-.06,-.04,PAL.shoe),...cuff,...(P1?[box(.21,.03,.37,0,-.095,-.04,0xf3f0e8),box(.2,.07,.07,0,-.07,-.215,0xf3f0e8)]:[]))));return{hip,knee,ankle}};   // sneaker: sole + toe cap
+const hand=x=>{const t=-Math.sign(x),G=PAL.skin,p=[box(.15,.13,.15,0,-.3,0,G),box(.05,.07,.05,t*.1,-.285,-.03,G)];                                          // block hand + thumb
+  for(const fx of[-.045,-.015,.015,.045])p.push(box(.026,.05,.04,fx,-.39,-.04,G));return p};                                                                  // four finger blocks
+const mkArm=x=>{const sh=jt(spine,x,.5);sh.add(part(P1?box(.18,.3,.18,0,-.14,0,PAL.shirt):M(box(.18,.15,.18,0,-.07,0,PAL.shirt),box(.15,.17,.15,0,-.22,0,PAL.skin))));
+  const el=jt(sh,0,-.29);el.add(part(M(P1?box(.17,.2,.17,0,-.1,0,PAL.shirt):box(.15,.2,.15,0,-.1,0,PAL.skin),...(P1?[box(.18,.05,.18,0,-.22,0,DK)]:[]),...hand(x))));return{sh,el}};
+const LL=mkLeg(-.115),LR=mkLeg(.115),AL=mkArm(-.34),AR=mkArm(.34);
 player.position.set(0,0,2);
 const pbox=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),hitMat); pbox.visible=false; pbox.renderOrder=10; scene.add(pbox);
 
@@ -846,9 +839,9 @@ function step(dt){
     if(dying>1.1&&!pend){pend=true;finish()}
     return;
   }
-  const base=Math.min(32,V0+rdist*.0132);rdist+=base*dt;                       // difficulty ramps with normal-speed distance only
+  const base=Math.min(TOPV,V0+rdist*.022);rdist+=base*dt;                       // difficulty ramps with normal-speed distance only
   boostMul+=((boostT>0?SOB_MULT:1)-boostMul)*Math.min(1,dt*3);                // smooth x3 acceleration / deceleration
-  speed=base*boostMul;scrollSpeed=speed;dist+=speed*dt;      // 20 km/h -> same 115 km/h cap, reached after ~2 km
+  speed=Math.min(TOPV,base*boostMul);scrollSpeed=speed;dist+=speed*dt;      // 20 km/h -> same 115 km/h cap, reached after ~2 km
   player.position.x+=(LANES[lane]-player.position.x)*Math.min(1,dt*12);
   scroll(speed*dt);
   if(sliding){slideT-=dt;if(slideT<=0)sliding=false}
@@ -862,8 +855,9 @@ function step(dt){
   let py=player.position.y;
 
   // vertical motion (jump with coyote time + input buffer, then gravity and ground/roof contact)
-  if(jumpBuf>0&&coyote>0){vy=JV;grounded=false;coyote=0;jumpBuf=0;sliding=false;puff(px,py,pz,6)}
-  const prevY=py,impact=vy; vy-=G*dt; py+=vy*dt;
+  const gS=1+.7*Math.max(0,Math.min(1,(speed/boostMul-V0)/(TOPV-V0)));     // at high speed gravity is stronger and the jump stronger too, so the jump stays the same height but shorter in time
+  if(jumpBuf>0&&coyote>0){vy=JV*Math.sqrt(gS);grounded=false;coyote=0;jumpBuf=0;sliding=false;puff(px,py,pz,6)}
+  const prevY=py,impact=vy; vy-=G*gS*dt; py+=vy*dt;
   const gh=groundAt(px,pz,prevY), was=grounded;
   if(py<=gh&&vy<=0){py=gh;vy=0;grounded=true;if(!was){landDip=Math.min(.3,-impact*.025);puff(px,py,pz,8)}} else grounded=false;
   coyote=grounded?.1:coyote-dt;
@@ -949,7 +943,7 @@ function applyPose(){
 const soleY=(h,k,f)=>.93-.41*Math.cos(h)-.42*Math.cos(h-k)-.10*Math.cos(f)-(f<0?.11:.07)*Math.abs(Math.sin(f));   // lowest point of a foot above the floor
 function animate(dt){
   const px=player.position.x,k=Math.min(1,dt*18),h=sliding?.85:1.8,play=state==='play';
-  const sp=Math.min(speed,32),cad=(1.45+.85*(sp-V0)/(32-V0))*(1+(boostMul-1)*.22);     // run cadence in cycles/s, rises with speed
+  const sp=Math.min(speed,TOPV),cad=(1.45+1.1*(sp-V0)/(TOPV-V0))*(1+(boostMul-1)*.22);     // run cadence in cycles/s, rises with speed
   runT+=dt*cad; idleT+=dt;
   let mode='run',rigX=0;
   if(!play){mode='idle';idlePose(idleT,TG);player.position.y=0}
@@ -981,7 +975,7 @@ function animate(dt){
 
   // camera: widens FOV with speed, follows jump height a little, dips on landing, rolls into turns, shakes on crash
   landDip*=Math.exp(-dt*8);
-  const tf=play?60+Math.min(1,(speed/boostMul-V0)/(32-V0))*14+(boostMul-1)*6:42;
+  const tf=play?60+Math.min(1,(speed/boostMul-V0)/(TOPV-V0))*18+(boostMul-1)*6:42;
   camera.fov+=(tf-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix();
   camera.position.x+=((play?px*.8:MENU_CAM.x)-camera.position.x)*Math.min(1,dt*(play?4:3));
   camera.position.y+=((play?4.5+player.position.y*.28-landDip:MENU_CAM.y)-camera.position.y)*Math.min(1,dt*(play?6:3));
@@ -1052,7 +1046,7 @@ function frame(){
   const dt=Math.min(clock.getDelta(),.1);
   if(state==='play'&&running){
     acc2+=dt;let n=0;
-    while(acc2>=STEP&&n++<14){step(STEP);acc2-=STEP;if(!running||state!=='play')break}
+    while(acc2>=STEP&&n++<28){step(STEP);acc2-=STEP;if(!running||state!=='play')break}
     animate(dt);
   } else{acc2=0;if(state!=='play')animate(dt)}      // menu / results keep animating (idle pose, camera); a paused game stays frozen
   renderer.render(scene,camera);
